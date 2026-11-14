@@ -41,6 +41,8 @@ import java.util.stream.Collectors;
 @RequestMapping("/api/auth")
 public class AuthController {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AuthController.class);
+
     private final AuthenticationManager authenticationManager;
     private final JwtUtils jwtUtils;
     private final UserService userService;
@@ -136,11 +138,15 @@ public class AuthController {
 
     @PostMapping("/refresh")
     public ResponseEntity<ApiResponse<Void>> refreshToken(HttpServletRequest request, HttpServletResponse response) {
-        String token = getJwtFromCookies(request);
+        String token = getJwtFromRequest(request);
         if (token != null && jwtUtils.validateJwtToken(token)) {
             String jti = jwtUtils.getJtiFromJwtToken(token);
-            if (Boolean.TRUE.equals(redisTemplate.hasKey("jwt_blacklist:" + jti))) {
-                return ResponseEntity.status(401).body(ApiResponse.error("Token has been revoked"));
+            try {
+                if (Boolean.TRUE.equals(redisTemplate.hasKey("jwt_blacklist:" + jti))) {
+                    return ResponseEntity.status(401).body(ApiResponse.error("Token has been revoked"));
+                }
+            } catch (Exception e) {
+                log.warn("Redis check failed during refresh token: {}", e.getMessage());
             }
             String username = jwtUtils.getUserNameFromJwtToken(token);
             userRepository.findByUsername(username).ifPresent(user -> {
@@ -159,18 +165,26 @@ public class AuthController {
             HttpServletRequest request,
             HttpServletResponse response,
             Principal principal) {
-        String token = getJwtFromCookies(request);
+        String token = getJwtFromRequest(request);
         if (token != null && jwtUtils.validateJwtToken(token)) {
             String jti  = jwtUtils.getJtiFromJwtToken(token);
             Date expiry = jwtUtils.getExpirationFromJwtToken(token);
             long ttl    = expiry.getTime() - System.currentTimeMillis();
             if (ttl > 0) {
-                redisTemplate.opsForValue().set("jwt_blacklist:" + jti, "true", ttl, TimeUnit.MILLISECONDS);
+                try {
+                    redisTemplate.opsForValue().set("jwt_blacklist:" + jti, "true", ttl, TimeUnit.MILLISECONDS);
+                } catch (Exception e) {
+                    log.warn("Redis blacklist set failed during logout: {}", e.getMessage());
+                }
             }
         }
         setJwtCookie(response, "", 0);
         if (principal != null) {
-            userService.recordLastLogout(principal.getName());
+            try {
+                userService.recordLastLogout(principal.getName());
+            } catch (Exception e) {
+                log.warn("Failed to record last logout for user {}: {}", principal.getName(), e.getMessage());
+            }
         }
         return ResponseEntity.ok(ApiResponse.success(null, "Logged out"));
     }
@@ -270,6 +284,18 @@ public class AuthController {
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
+
+    private String getJwtFromRequest(HttpServletRequest request) {
+        String token = getJwtFromCookies(request);
+        if (token != null) {
+            return token;
+        }
+        String headerAuth = request.getHeader("Authorization");
+        if (org.springframework.util.StringUtils.hasText(headerAuth) && headerAuth.startsWith("Bearer ")) {
+            return headerAuth.substring(7);
+        }
+        return null;
+    }
 
     private String getJwtFromCookies(HttpServletRequest request) {
         if (request.getCookies() != null) {
