@@ -1,12 +1,12 @@
 const mysql = require('mysql2/promise');
 async function test() {
   const conn = await mysql.createConnection({
-    host: 'gateway01.ap-southeast-1.prod.alicloud.tidbcloud.com',
+    host: 'gateway01.ap-southeast-1.prod.aws.tidbcloud.com',
     port: 4000,
-    user: '3ZMzEHamXVuJdSt.root',
-    password: '16V7qifbKlm4oYas',
+    user: '4Mj3QsPPdXpbc7X.root',
+    password: 'ZUCKo2Eu4C7iNt0r',
     database: 'pms',
-    ssl: { minVersion: 'TLSv1.2' }
+    ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: false }
   });
   const [users] = await conn.execute("SELECT id, username FROM users;");
   const [roles] = await conn.execute("SELECT id, name FROM roles;");

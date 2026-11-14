@@ -6,8 +6,8 @@ async function testAllMigrations() {
   const conn = await mysql.createConnection({
     host: 'gateway01.ap-southeast-1.prod.aws.tidbcloud.com',
     port: 4000,
-    user: '3f2NbV8vWW6DGsq.root',
-    password: 'dsdVPJyyEzTDGz6b',
+    user: '4Mj3QsPPdXpbc7X.root',
+    password: 'ZUCKo2Eu4C7iNt0r',
     database: 'sys',
     multipleStatements: true,
     ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: false }
