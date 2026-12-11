@@ -49,6 +49,8 @@ jobs:
           distribution: 'temurin'
           cache: maven
       - name: Run Backend Tests
+        env:
+          DOCKER_API_VERSION: "1.44"
         run: |
           cd backend
           ./mvnw clean test
