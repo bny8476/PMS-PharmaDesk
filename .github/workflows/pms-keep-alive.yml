@@ -17,7 +17,7 @@ jobs:
     steps:
       - name: Send HTTP Ping
         run: |
-          URL="https://pms-pharmadesk-seyt.onrender.com/actuator/health"
+          URL="https://pms-pharmadesk-seyt.onrender.com/api/system/current-datetime"
           for i in 1 2 3 4 5 6; do
             code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 60 "$URL" || true)
             echo "Attempt $i: HTTP $code"
